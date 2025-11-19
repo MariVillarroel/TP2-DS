@@ -2,6 +2,7 @@
 
 # Configuración
 NETWORK_NAME="app-network"
+IMAGE_NAME="flask-app"
 
 # 1. Detener y eliminar containers de la aplicación
 CONTAINERS=("web-ui" "app" "db")
