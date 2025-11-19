@@ -4,6 +4,7 @@ import socket
 from flask import Flask
 import requests
 from dotenv import load_dotenv
+import paho.mqtt.publish as publish
 
 # Cargamos variables desde .env (solo en desarrollo local)
 load_dotenv()
@@ -39,6 +40,25 @@ def get_local_ip() -> str:
     return ip
 
 
+def publish_mqtt_message(topic: str, message: str):
+    """
+    Publica un mensaje en el broker MQTT.
+    """
+    mqtt_broker = os.getenv("MQTT_BROKER", "mosquitto-broker")
+    mqtt_port = int(os.getenv("MQTT_PORT", 1883))
+    
+    try:
+        publish.single(
+            topic,
+            payload=message,
+            hostname=mqtt_broker,
+            port=mqtt_port
+        )
+        print(f"[MQTT] Publicado en '{topic}': {message}")
+    except Exception as e:
+        print(f"[ERROR publicando en MQTT: {e}]")
+
+
 def call_next_service(next_service: str) -> str:
     """
     Llama al siguiente servicio en la cadena, usando su nombre como host Docker.
@@ -48,6 +68,13 @@ def call_next_service(next_service: str) -> str:
         return ""
 
     url = f"http://{next_service}/ds-app"
+    
+    # Publicar mensaje MQTT antes de hacer el request
+    mqtt_topic = os.getenv("MQTT_TOPIC", "fnaf/theories")
+    service_name = get_service_name()
+    mqtt_message = os.getenv("MQTT_MESSAGE", f"{service_name} -> Llamando a {next_service}")
+    
+    publish_mqtt_message(mqtt_topic, mqtt_message)
 
     try:
         response = requests.get(url, timeout=3)
@@ -71,7 +98,11 @@ def ds_app():
 
     next_service = os.getenv("NEXT")
     if not next_service:
-        # Este sería el caso del 'db', que no llama a nadie más.
+        # Este es el caso del 'db', que no llama a nadie más
+        # Pero también publica su nombre al MQTT
+        mqtt_topic = os.getenv("MQTT_TOPIC", "fnaf/theories")
+        mqtt_message = os.getenv("MQTT_MESSAGE", f"{service_name} -> Fin de la cadena")
+        publish_mqtt_message(mqtt_topic, mqtt_message)
         return my_line
 
     # Caso web-ui o app: llaman al siguiente servicio.
@@ -84,4 +115,3 @@ if __name__ == "__main__":
     # en Docker usaremos el 80 interno.
     port = int(os.getenv("PORT", 5000))
     app.run(host="0.0.0.0", port=port)
-
