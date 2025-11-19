@@ -4,6 +4,7 @@ import socket
 from flask import Flask
 import requests
 from dotenv import load_dotenv
+import paho.mqtt.publish as publish
 
 # Cargamos variables desde .env (solo en desarrollo local)
 load_dotenv()
@@ -70,6 +71,17 @@ def ds_app():
     my_line = f"{service_name} ({ip})\n"
 
     next_service = os.getenv("NEXT")
+
+    # Publicar en el broker MQTT el acceso a esta ruta
+    try:
+        mqtt_host = os.getenv("MQTT_BROKER_HOST", "broker")
+        mqtt_topic = os.getenv("MQTT_TOPIC", "services/visits")
+        mqtt_msg = f"Mensaje de {service_name}"
+        # publish.single usa blocking connect/publish; timeout por defecto pequeño
+        publish.single(mqtt_topic, payload=mqtt_msg, hostname=mqtt_host, port=1883)
+    except Exception:
+        # No debe romper la respuesta si el broker no está disponible
+        pass
     if not next_service:
         # Este sería el caso del 'db', que no llama a nadie más.
         return my_line

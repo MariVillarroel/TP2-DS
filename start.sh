@@ -41,5 +41,12 @@ docker run -d \
     -p $WEB_UI_PORT:80 \
     $IMAGE_NAME
 
+docker run -d \
+    --name broker \
+    --network $NETWORK_NAME \
+    -e SERVICE_NAME=broker \
+    -p 1883:1883 \
+    eclipse-mosquitto
+
 docker ps --filter "network=$NETWORK_NAME" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
 
